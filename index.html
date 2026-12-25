@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Video Call</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0F1B2D;        /* deep navy */
+    --panel:#17263D;     /* card */
+    --panel-2:#1E3050;
+    --line:#2B415F;
+    --text:#EAF1F8;
+    --muted:#8FA6BF;
+    --accept:#2EC27E;    /* green — call/accept */
+    --accept-dark:#1F9D63;
+    --reject:#E5484D;    /* red — reject/hangup */
+    --focus:#7FC8FF;
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  *,*::before,*::after{box-sizing:inherit}
+  html{scroll-padding-top:env(safe-area-inset-top,0px)}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:"Hind Vadodara",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit;font-size:1rem;cursor:pointer;border:none;border-radius:10px}
+  button:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  input{
+    font-family:inherit;font-size:1rem;color:var(--text);
+    background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;width:100%;
+  }
+  input::placeholder{color:var(--muted)}
+  .screen{display:none;min-height:100%;}
+  .screen.active{display:block}
+
+  /* ---------- LOGIN ---------- */
+  #loginScreen.active{display:flex;align-items:center;justify-content:center;padding:24px}
+  .loginBox{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .brand .dot{width:14px;height:14px;border-radius:50%;background:var(--accept);box-shadow:0 0 12px var(--accept)}
+  .brand h1{font-size:1.5rem;margin:0;font-weight:700}
+  .loginBox p.sub{color:var(--muted);margin:0 0 20px;font-size:.95rem}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:6px}
+  .btn-main{
+    width:100%;padding:13px;background:var(--accept);color:#06281A;
+    font-weight:700;font-size:1.05rem;margin-top:6px;
+  }
+  .btn-main:hover{background:var(--accept-dark);color:#fff}
+  .btn-main:disabled{background:var(--panel-2);color:var(--muted);cursor:wait}
+  .errMsg{color:#FF9196;font-size:.9rem;min-height:1.3em;margin-top:10px;text-align:center}
+  .profiles{display:flex;gap:12px;margin-bottom:18px}
+  .profileBtn{
+    flex:1;background:var(--panel-2);border:2px solid var(--line);border-radius:14px;
+    padding:18px 10px;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:8px;
+  }
+  .profileBtn .pAvatar{
+    width:52px;height:52px;border-radius:50%;background:var(--bg);
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.3rem;
+    border:1px solid var(--line);
+  }
+  .profileBtn b{font-size:1.05rem}
+  .profileBtn.selected{border-color:var(--accept);background:rgba(46,194,126,.12)}
+  .profileBtn.selected .pAvatar{border-color:var(--accept)}
+
+  /* ---------- MAIN / USER LIST ---------- */
+  #mainScreen.active{display:flex;flex-direction:column}
+  header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 18px;border-bottom:1px solid var(--line);background:var(--panel);
+    position:sticky;top:env(safe-area-inset-top,0px);z-index:5;
+  }
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--panel);z-index:10}
+  header .me{display:flex;flex-direction:column}
+  header .me b{font-size:1.05rem}
+  header .me span{font-size:.8rem;color:var(--accept)}
+  #logoutBtn{background:var(--panel-2);color:var(--muted);padding:9px 14px;border:1px solid var(--line)}
+  #logoutBtn:hover{color:var(--text)}
+  .listWrap{flex:1;padding:16px;max-width:560px;width:100%;margin:0 auto}
+  .listWrap h2{font-size:1rem;color:var(--muted);font-weight:500;margin:4px 0 12px}
+  .userCard{
+    display:flex;align-items:center;gap:12px;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;
+  }
+  .avatar{
+    width:44px;height:44px;border-radius:50%;background:var(--panel-2);
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.1rem;
+    border:1px solid var(--line);flex-shrink:0;
+  }
+  .uInfo{flex:1;min-width:0}
+  .uInfo b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .uInfo span{font-size:.82rem;color:var(--muted)}
+  .uInfo span.on{color:var(--accept)}
+  .callBtn{
+    background:var(--accept);color:#06281A;font-weight:700;
+    padding:10px 16px;display:flex;align-items:center;gap:6px;flex-shrink:0;
+  }
+  .callBtn:hover{background:var(--accept-dark);color:#fff}
+
+  /* ---------- OVERLAYS (incoming / outgoing) ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(8,14,24,.92);z-index:50;
+    display:none;align-items:center;justify-content:center;padding:24px;
+  }
+  .overlay.active{display:flex}
+  .callBox{text-align:center;max-width:340px;width:100%}
+  .bigAvatar{
+    width:96px;height:96px;border-radius:50%;background:var(--panel-2);
+    border:2px solid var(--accept);margin:0 auto 18px;
+    display:flex;align-items:center;justify-content:center;font-size:2.2rem;font-weight:700;
+    animation:pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(46,194,126,.45)}50%{box-shadow:0 0 0 22px rgba(46,194,126,0)}}
+  @media (prefers-reduced-motion:reduce){.bigAvatar{animation:none}}
+  .callBox h2{margin:0 0 4px;font-size:1.4rem}
+  .callBox p{color:var(--muted);margin:0 0 26px}
+  .callActions{display:flex;gap:14px;justify-content:center}
+  .callActions button{flex:1;max-width:150px;padding:14px;font-weight:700;font-size:1.05rem}
+  .acceptBtn{background:var(--accept);color:#06281A}
+  .acceptBtn:hover{background:var(--accept-dark);color:#fff}
+  .rejectBtn{background:var(--reject);color:#fff}
+  .rejectBtn:hover{background:#C53A3F}
+
+  /* ---------- VIDEO CALL ---------- */
+  #callScreen.active{display:block;position:fixed;inset:0;z-index:60;background:#05090F}
+  #remoteVideo{width:100%;height:100%;object-fit:cover;background:#05090F}
+  #localVideo{
+    position:absolute;right:14px;bottom:110px;width:110px;height:150px;
+    object-fit:cover;border-radius:12px;border:2px solid var(--line);background:#111;
+    z-index:2;
+  }
+  .callTopBar{
+    position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:0;right:0;text-align:center;z-index:2;
+  }
+  .callTopBar span{
+    background:rgba(15,27,45,.75);padding:6px 16px;border-radius:999px;
+    font-size:.95rem;border:1px solid var(--line);
+  }
+  .callControls{
+    position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);left:0;right:0;
+    display:flex;gap:16px;justify-content:center;z-index:2;
+  }
+  .ctrlBtn{
+    width:58px;height:58px;border-radius:50%;font-size:1.4rem;
+    background:rgba(30,48,80,.85);color:var(--text);border:1px solid var(--line);
+  }
+  .ctrlBtn.off{background:var(--panel-2);color:var(--muted)}
+  .hangBtn{background:var(--reject);color:#fff;border:none}
+  .hangBtn:hover{background:#C53A3F}
+
+  .toast{
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(env(safe-area-inset-bottom,0px) + 20px);
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:12px 18px;z-index:100;display:none;max-width:90%;
+  }
+  @media (max-width:420px){#localVideo{width:90px;height:124px;bottom:120px}}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginScreen" class="screen active">
+  <div class="loginBox">
+    <div class="brand"><div class="dot"></div><h1>Video Call</h1></div>
+    <p class="sub">Select your profile and log in to receive calls</p>
+
+    <div class="profiles">
+      <button class="profileBtn" id="profile-mistry" type="button">
+        <span class="pAvatar">M</span><b>Mistry</b>
+      </button>
+      <button class="profileBtn" id="profile-chavada" type="button">
+        <span class="pAvatar">C</span><b>Chavada</b>
+      </button>
+    </div>
+
+    <div class="field">
+      <label for="passInput">Password</label>
+      <input id="passInput" type="password" placeholder="At least 6 characters" autocomplete="current-password">
+    </div>
+
+    <button class="btn-main" id="authBtn">Log in</button>
+    <div class="errMsg" id="authErr"></div>
+  </div>
+</div>
+
+<!-- ================= MAIN ================= -->
+<div id="mainScreen" class="screen">
+  <header>
+    <div class="me"><b id="myName">—</b><span>● Online</span></div>
+    <button id="logoutBtn">Log out</button>
+  </header>
+  <div class="listWrap">
+    <h2>Tap Call to start a video call</h2>
+    <div class="userCard">
+      <div class="avatar" id="otherAvatar">?</div>
+      <div class="uInfo"><b id="otherName">—</b><span id="otherStatus">○ Offline</span></div>
+      <button class="callBtn" id="callOtherBtn">📹 Call</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ INCOMING CALL ============ -->
+<div id="incomingOverlay" class="overlay">
+  <div class="callBox">
+    <div class="bigAvatar" id="incomingAvatar">?</div>
+    <h2 id="incomingName">—</h2>
+    <p>is video calling you…</p>
+    <div class="callActions">
+      <button class="rejectBtn" id="rejectBtn">Reject</button>
+      <button class="acceptBtn" id="acceptBtn">Accept</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ OUTGOING CALL ============ -->
+<div id="outgoingOverlay" class="overlay">
+  <div class="callBox">
+    <div class="bigAvatar" id="outgoingAvatar">?</div>
+    <h2 id="outgoingName">—</h2>
+    <p id="outgoingStatus">Ringing…</p>
+    <div class="callActions">
+      <button class="rejectBtn" id="cancelCallBtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ VIDEO CALL ============ -->
+<div id="callScreen" class="screen">
+  <video id="remoteVideo" autoplay playsinline></video>
+  <video id="localVideo" autoplay playsinline muted></video>
+  <div class="callTopBar"><span id="callWith">—</span></div>
+  <div class="callControls">
+    <button class="ctrlBtn" id="micBtn" title="Mute / unmute mic">🎤</button>
+    <button class="ctrlBtn" id="camBtn" title="Camera on / off">📷</button>
+    <button class="ctrlBtn hangBtn" id="hangupBtn" title="End call">📞</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Supabase JS -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+
+<script>
+/* =========================================================
+   ⚠️ PASTE YOUR SUPABASE KEYS HERE
+   (Supabase Dashboard → Project Settings → API)
+   - Project URL  → SUPABASE_URL
+   - anon public key → SUPABASE_ANON_KEY
+   ========================================================= */
+const SUPABASE_URL      = "https://kprycicsthmvzineotgh.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_BLch5WzGgJUDEDf5HmHKjw_el1tgMgt";
+/* ========================================================= */
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const PROFILES={
+  mistry :{name:"Mistry",  email:"mistry@vcall.app"},
+  chavada:{name:"Chavada", email:"chavada@vcall.app"}
+};
+
+/* =========================================================
+   TURN SETUP (needed for WiFi ↔ mobile-data calls)
+
+   BEST (2 min, recommended): make a FREE account at
+   https://dashboard.metered.ca/signup → copy your TURN
+   username + credential → paste them below. Then TURN is
+   reliable and 100% yours.
+
+   If you leave these empty, the app auto-fetches free
+   temporary TURN credentials from Cloudflare at call time,
+   with a public fallback server. That usually works, but
+   free public relays can be slow or go down any day — so
+   do fill in your own Metered keys when you can.
+   ========================================================= */
+const METERED_TURN_USERNAME   = "";   // ← paste from dashboard.metered.ca
+const METERED_TURN_CREDENTIAL = "";   // ← paste from dashboard.metered.ca
+/* ========================================================= */
+
+async function buildIceConfig(){
+  const iceServers=[
+    {urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]}
+  ];
+
+  // 1) Your own Metered TURN (most reliable) — used if filled in above
+  if(METERED_TURN_USERNAME && METERED_TURN_CREDENTIAL){
+    iceServers.push({
+      urls:[
+        "turn:standard.relay.metered.ca:80",
+        "turn:standard.relay.metered.ca:443",
+        "turn:standard.relay.metered.ca:443?transport=tcp",
+        "turns:standard.relay.metered.ca:443?transport=tcp"
+      ],
+      username:METERED_TURN_USERNAME,
+      credential:METERED_TURN_CREDENTIAL
+    });
+    console.log("TURN: using your Metered credentials");
+    return {iceServers, iceCandidatePoolSize:4};
+  }
+
+  // 2) Free auto-fetched Cloudflare TURN credentials (no signup, short-lived)
+  try{
+    const ctrl=new AbortController();
+    const tm=setTimeout(()=>ctrl.abort(),4000);
+    const r=await fetch("https://speed.cloudflare.com/turn-creds",{signal:ctrl.signal});
+    clearTimeout(tm);
+    if(r.ok){
+      const j=await r.json();
+      const u=j.username||j.user||(j.iceServers&&j.iceServers.username);
+      const c=j.credential||j.password||j.cred||(j.iceServers&&j.iceServers.credential);
+      const urls=(j.iceServers&&j.iceServers.urls)||[
+        "turn:turn.speed.cloudflare.com:50000?transport=udp",
+        "turn:turn.speed.cloudflare.com:50000?transport=tcp"
+      ];
+      if(u&&c){
+        iceServers.push({urls, username:u, credential:c});
+        console.log("TURN: using free Cloudflare credentials");
+      }
+    }
+  }catch(e){
+    console.log("Cloudflare TURN fetch failed:",e&&e.message);
+  }
+
+  // 3) Public fallback relay (best-effort; may be slow/down)
+  iceServers.push({
+    urls:["turn:freestun.net:3478","turns:freestun.net:5350"],
+    username:"free", credential:"free"
+  });
+
+  return {iceServers, iceCandidatePoolSize:4};
+}
+
+// ---------- UI refs ----------
+const $ = id => document.getElementById(id);
+const screens={login:$("loginScreen"), main:$("mainScreen"), call:$("callScreen")};
+function showScreen(name){
+  Object.values(screens).forEach(s=>s.classList.remove("active"));
+  screens[name].classList.add("active");
+}
+function toast(msg, ms=3500){
+  const t=$("toast"); t.textContent=msg; t.style.display="block";
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.style.display="none",ms);
+}
+
+// ---------- Ring tone (WebAudio) ----------
+let audioCtx=null, ringTimer=null, ringNodes=[];
+function startRing(){
+  stopRing();
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    const beep=()=>{
+      const g=audioCtx.createGain(); g.gain.value=0.0001; g.connect(audioCtx.destination);
+      const o1=audioCtx.createOscillator(); o1.frequency.value=440;
+      const o2=audioCtx.createOscillator(); o2.frequency.value=480;
+      o1.connect(g); o2.connect(g);
+      const t=audioCtx.currentTime;
+      g.gain.exponentialRampToValueAtTime(0.25,t+0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+1.2);
+      o1.start(t); o2.start(t); o1.stop(t+1.3); o2.stop(t+1.3);
+      ringNodes=[o1,o2,g];
+    };
+    beep(); ringTimer=setInterval(beep,2000);
+  }catch(e){/* stay silent if audio is blocked */}
+}
+function stopRing(){
+  clearInterval(ringTimer); ringTimer=null;
+  ringNodes.forEach(n=>{try{n.stop&&n.stop();n.disconnect&&n.disconnect();}catch(e){}});
+  ringNodes=[];
+}
+
+// ---------- Auth (fixed two users) ----------
+let selectedProfile=null, me=null, other=null;
+
+function pickProfile(key){
+  selectedProfile=key;
+  $("profile-mistry").classList.toggle("selected",key==="mistry");
+  $("profile-chavada").classList.toggle("selected",key==="chavada");
+  $("authErr").textContent="";
+}
+$("profile-mistry").onclick=()=>pickProfile("mistry");
+$("profile-chavada").onclick=()=>pickProfile("chavada");
+
+$("authBtn").onclick=async()=>{
+  $("authErr").textContent="";
+  if(!selectedProfile){$("authErr").textContent="Select your profile first";return;}
+  const p=PROFILES[selectedProfile], pass=$("passInput").value;
+  if(pass.length<6){$("authErr").textContent="Use a password of at least 6 characters";return;}
+  $("authBtn").disabled=true;
+  try{
+    const {error}=await sb.auth.signInWithPassword({email:p.email,password:pass});
+    if(error){
+      // First login: account doesn't exist yet → create it with this password
+      const {data,error:e2}=await sb.auth.signUp({
+        email:p.email, password:pass,
+        options:{data:{name:p.name,profile:selectedProfile}}
+      });
+      if(e2 || !data.session){
+        $("authErr").textContent =
+          (e2 && /already/i.test(e2.message)) ? "Wrong password" :
+          (!e2 && !data.session) ? "Enable login: Supabase → Authentication → turn OFF 'Confirm email'" :
+          ("Error: "+e2.message);
+        $("authBtn").disabled=false;
+        return;
+      }
+    }
+    // success → onAuthStateChange handles the rest
+  }catch(e){
+    $("authErr").textContent="Network error — check your internet";
+  }
+  $("authBtn").disabled=false;
+};
+$("logoutBtn").onclick=async()=>{
+  if(currentCall) hangup(true);
+  if(channel){ try{await channel.untrack(); sb.removeChannel(channel);}catch(e){} channel=null; }
+  await sb.auth.signOut();
+};
+
+sb.auth.onAuthStateChange((event,session)=>{
+  if(session && session.user){
+    const key=(session.user.user_metadata&&session.user.user_metadata.profile)
+      || (session.user.email.startsWith("mistry")?"mistry":"chavada");
+    me={key, name:PROFILES[key].name};
+    other={key:key==="mistry"?"chavada":"mistry"};
+    other.name=PROFILES[other.key].name;
+    $("myName").textContent=me.name;
+    $("otherName").textContent=other.name;
+    $("otherAvatar").textContent=other.name.charAt(0);
+    showScreen("main");
+    joinChannel();
+  }else{
+    me=null; other=null;
+    if(channel){ try{sb.removeChannel(channel);}catch(e){} channel=null; }
+    showScreen("login");
+  }
+});
+
+// ---------- Realtime channel (presence + signaling) ----------
+let channel=null;
+function joinChannel(){
+  if(channel){ try{sb.removeChannel(channel);}catch(e){} }
+  channel=sb.channel("vcall",{config:{presence:{key:me.key},broadcast:{self:false}}});
+
+  channel.on("presence",{event:"sync"},()=>{
+    const state=channel.presenceState();
+    const online=!!state[other.key];
+    $("otherStatus").textContent=online?"● Online":"○ Offline";
+    $("otherStatus").className=online?"on":"";
+  });
+
+  channel.on("broadcast",{event:"signal"},({payload:msg})=>{
+    if(!msg || msg.to!==me.key) return;
+    handleSignal(msg);
+  });
+
+  channel.subscribe(status=>{
+    if(status==="SUBSCRIBED"){
+      channel.track({name:me.name,at:Date.now()});
+    }
+  });
+}
+function send(msg){
+  if(channel) channel.send({type:"broadcast",event:"signal",payload:{...msg,from:me.key,fromName:me.name}});
+}
+
+// ---------- Call state ----------
+let currentCall=null;      // {role, pc, localStream, timeout}
+let pendingIncoming=null;  // {from, fromName, sdp, ice:[]}
+
+function handleSignal(msg){
+  switch(msg.type){
+    case "offer":
+      if(currentCall || pendingIncoming){ send({type:"reject",to:msg.from}); return; }
+      pendingIncoming={from:msg.from, fromName:msg.fromName, sdp:msg.sdp, ice:[]};
+      $("incomingName").textContent=msg.fromName;
+      $("incomingAvatar").textContent=msg.fromName.charAt(0);
+      $("incomingOverlay").classList.add("active");
+      startRing();
+      break;
+    case "ice":
+      if(currentCall && currentCall.pc.remoteDescription){
+        currentCall.pc.addIceCandidate(new RTCIceCandidate(msg.candidate)).catch(()=>{});
+      }else if(pendingIncoming){
+        pendingIncoming.ice.push(msg.candidate);
+      }else if(currentCall){
+        (currentCall.earlyIce=currentCall.earlyIce||[]).push(msg.candidate);
+      }
+      break;
+    case "offer-restart":
+      if(currentCall && currentCall.role==="callee"){
+        const pc=currentCall.pc;
+        pc.setRemoteDescription(new RTCSessionDescription(msg.sdp))
+          .then(()=>pc.createAnswer())
+          .then(a=>pc.setLocalDescription(a))
+          .then(()=>send({type:"answer-restart",to:msg.from,sdp:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}}))
+          .catch(()=>{});
+      }
+      break;
+    case "answer-restart":
+      if(currentCall && currentCall.role==="caller"){
+        currentCall.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp)).catch(()=>{});
+      }
+      break;
+    case "answer":
+      if(currentCall && currentCall.role==="caller"){
+        currentCall.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp)).then(()=>{
+          (currentCall.earlyIce||[]).forEach(c=>currentCall.pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{}));
+          currentCall.earlyIce=[];
+        });
+        clearTimeout(currentCall.timeout);
+        $("outgoingOverlay").classList.remove("active");
+        $("callWith").textContent="On call with "+other.name;
+        showScreen("call");
+      }
+      break;
+    case "reject":
+      if(currentCall && currentCall.role==="caller"){ toast(other.name+" rejected the call"); cleanup(); }
+      break;
+    case "cancel":
+      if(pendingIncoming){ hideIncoming(); toast("Call was cancelled"); }
+      break;
+    case "end":
+      if(currentCall){ toast("Call ended"); cleanup(); }
+      if(pendingIncoming){ hideIncoming(); }
+      break;
+  }
+}
+function hideIncoming(){
+  stopRing(); $("incomingOverlay").classList.remove("active"); pendingIncoming=null;
+}
+
+// ---------- Media / PeerConnection ----------
+async function getMedia(){
+  try{
+    return await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+  }catch(e){
+    toast("Allow camera and mic access — tap Allow in your browser",5000);
+    throw e;
+  }
+}
+function makePC(stream, iceConfig){
+  const pc=new RTCPeerConnection(iceConfig);
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+  $("localVideo").srcObject=stream;
+  pc.ontrack=e=>{
+    const rv=$("remoteVideo");
+    if(rv.srcObject!==e.streams[0]) rv.srcObject=e.streams[0];
+    // some browsers block autoplay with sound — retry play explicitly
+    rv.play().catch(()=>{ setTimeout(()=>rv.play().catch(()=>{}),500); });
+  };
+  pc.onicecandidate=e=>{
+    if(e.candidate){
+      if(e.candidate.type==="relay") console.log("TURN relay candidate ✓");
+      send({type:"ice",to:other.key,candidate:e.candidate.toJSON()});
+    }
+  };
+  pc.oniceconnectionstatechange=()=>{
+    const s=pc.iceConnectionState;
+    console.log("ICE state:",s);
+    if(!currentCall || currentCall.pc!==pc) return;
+    if(s==="connected" || s==="completed"){
+      $("callWith").textContent="On call with "+other.name;
+    }else if(s==="disconnected"){
+      $("callWith").textContent="Reconnecting…";
+    }else if(s==="failed"){
+      // one retry with ICE restart before giving up
+      if(!currentCall.restarted && currentCall.role==="caller"){
+        currentCall.restarted=true;
+        pc.restartIce && pc.restartIce();
+        pc.createOffer({iceRestart:true}).then(o=>pc.setLocalDescription(o))
+          .then(()=>send({type:"offer-restart",to:other.key,sdp:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}}))
+          .catch(()=>{});
+        $("callWith").textContent="Reconnecting…";
+      }else{
+        toast("Connection failed — network is blocking the call");
+        cleanup();
+      }
+    }
+  };
+  return pc;
+}
+
+// ---------- Outgoing call ----------
+$("callOtherBtn").onclick=async()=>{
+  if(currentCall){toast("A call is already in progress");return;}
+  let stream; try{stream=await getMedia();}catch(e){return;}
+
+  $("outgoingName").textContent=other.name;
+  $("outgoingAvatar").textContent=other.name.charAt(0);
+  $("outgoingStatus").textContent="Ringing…";
+  $("outgoingOverlay").classList.add("active");
+
+  const iceConfig=await buildIceConfig();   // fresh TURN creds each call
+  const pc=makePC(stream, iceConfig);
+  currentCall={role:"caller",pc,localStream:stream};
+
+  const offer=await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  send({type:"offer",to:other.key,sdp:{type:offer.type,sdp:offer.sdp}});
+
+  // auto-cancel if not answered within 45 seconds
+  currentCall.timeout=setTimeout(()=>{
+    if(currentCall && currentCall.role==="caller" && !pc.remoteDescription){
+      send({type:"cancel",to:other.key});
+      toast("No answer"); cleanup();
+    }
+  },45000);
+};
+$("cancelCallBtn").onclick=()=>{ send({type:"cancel",to:other.key}); cleanup(); };
+
+// ---------- Accept / Reject ----------
+$("acceptBtn").onclick=async()=>{
+  if(!pendingIncoming)return;
+  const inc=pendingIncoming;
+  hideIncoming();
+  let stream; try{stream=await getMedia();}catch(e){
+    send({type:"reject",to:inc.from}); return;
+  }
+  const iceConfig=await buildIceConfig();   // fresh TURN creds each call
+  const pc=makePC(stream, iceConfig);
+  currentCall={role:"callee",pc,localStream:stream};
+
+  await pc.setRemoteDescription(new RTCSessionDescription(inc.sdp));
+  inc.ice.forEach(c=>pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{}));
+  const answer=await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  send({type:"answer",to:inc.from,sdp:{type:answer.type,sdp:answer.sdp}});
+
+  $("callWith").textContent="On call with "+other.name;
+  showScreen("call");
+};
+$("rejectBtn").onclick=()=>{
+  if(!pendingIncoming)return;
+  send({type:"reject",to:pendingIncoming.from});
+  hideIncoming();
+};
+
+// ---------- In-call controls ----------
+$("micBtn").onclick=()=>{
+  if(!currentCall)return;
+  const t=currentCall.localStream.getAudioTracks()[0]; if(!t)return;
+  t.enabled=!t.enabled; $("micBtn").classList.toggle("off",!t.enabled);
+  $("micBtn").textContent=t.enabled?"🎤":"🔇";
+};
+$("camBtn").onclick=()=>{
+  if(!currentCall)return;
+  const t=currentCall.localStream.getVideoTracks()[0]; if(!t)return;
+  t.enabled=!t.enabled; $("camBtn").classList.toggle("off",!t.enabled);
+};
+$("hangupBtn").onclick=()=>hangup(false);
+
+function hangup(silent){
+  send({type:"end",to:other.key});
+  if(!silent) toast("Call ended");
+  cleanup();
+}
+
+// ---------- Cleanup ----------
+function cleanup(){
+  const c=currentCall; currentCall=null;
+  if(c){
+    clearTimeout(c.timeout);
+    try{c.pc.close();}catch(e){}
+    if(c.localStream)c.localStream.getTracks().forEach(t=>t.stop());
+  }
+  $("localVideo").srcObject=null; $("remoteVideo").srcObject=null;
+  $("outgoingOverlay").classList.remove("active");
+  $("micBtn").classList.remove("off"); $("micBtn").textContent="🎤";
+  $("camBtn").classList.remove("off");
+  if(me) showScreen("main");
+}
+window.addEventListener("beforeunload",()=>{
+  if(currentCall) send({type:"end",to:other.key});
+});
+</script>
+</body>
+</html>
